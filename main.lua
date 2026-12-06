@@ -1,16 +1,17 @@
 local lovepanels = require("lovepanels")
-local panelsmarkup = require("panelsmarkup")
+local panels_table = require("panels_table")
 
 local panels
 
 function love.load()
-    panels = lovepanels.parse(panelsmarkup)
+    panels = lovepanels.process(panels_table)
 end
 
 function love.draw()
+    love.graphics.clear()
     lovepanels.draw_debug(panels)
 end
 
 function love.resize()
-    lovepanels.process(panels)
+    lovepanels.process(panels_table)
 end

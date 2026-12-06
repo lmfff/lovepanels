@@ -1,21 +1,19 @@
 local lovepanels = {}
-local html2table = require("HTML2Table")
-
-lovepanels.parse = function(panels_string)
-    local panels_table = {}
-    panels_table.tree = html2table.toTable(panels_string)
-    panels_table.flat = lovepanels.process(panels_table)
-    return panels_table
-end
 
 lovepanels.process = function(panels)
     local flat_panels = {}
-    local root = panels.tree[1]
+    local root = panels
+
+    root.id = "root"
+    if not root.direction then
+        root.direction = "horizontal"
+    end
 
     local dup_count = {}
 
     -- Breadth-first search
     local q = {}
+
     table.insert(q, root)
 
     while q[1] do
@@ -27,86 +25,90 @@ lovepanels.process = function(panels)
             node.w = love.graphics.getWidth()
             node.h = love.graphics.getHeight()
         else
-            if node.parent.attributes.direction == "horizontal" then
+            local direction = node.parent.direction
+
+            if (love.graphics.getWidth() / love.graphics.getHeight()) < 1 then
+                if direction == "horizontal" then
+                    direction = "vertical"
+                else
+                    direction = "horizontal"
+                end
+            end
+            if direction == "horizontal" then
                 if not node.prev_sibling then
-                    node.x = node.parent.x + (math.min(root.w, root.h) * node.parent.attributes.padding * 0.01)
+                    node.x = node.parent.x + (math.min(root.w, root.h) * node.parent.padding * 0.01)
                 else
                     node.x = node.prev_sibling.x + node.prev_sibling.w
                 end
                 node.w = (
-                    (node.parent.w - (math.min(root.w, root.h) * node.parent.attributes.padding * 0.01) * 2)
-                    * (node.attributes.ratio / node.parent.total_children_ratio)
+                    (node.parent.w - (math.min(root.w, root.h) * node.parent.padding * 0.01) * 2)
+                    * (node.ratio / node.parent.total_children_ratio)
                 )
-                node.y = node.parent.y + (math.min(root.w, root.h) * node.parent.attributes.padding * 0.01)
-                node.h = node.parent.h - (math.min(root.w, root.h) * node.parent.attributes.padding * 0.01) * 2
-            elseif node.parent.attributes.direction == "vertical" then
+                node.y = node.parent.y + (math.min(root.w, root.h) * node.parent.padding * 0.01)
+                node.h = node.parent.h - (math.min(root.w, root.h) * node.parent.padding * 0.01) * 2
+            elseif direction == "vertical" then
                 if not node.prev_sibling then
-                    node.y = node.parent.y + (math.min(root.w, root.h) * node.parent.attributes.padding * 0.01)
+                    node.y = node.parent.y + (math.min(root.w, root.h) * node.parent.padding * 0.01)
                 else
                     node.y = node.prev_sibling.y + node.prev_sibling.h
                 end
                 node.h = (
-                    (node.parent.h - (math.min(root.w, root.h) * node.parent.attributes.padding * 0.01) * 2)
-                    * (node.attributes.ratio / node.parent.total_children_ratio)
+                    (node.parent.h - (math.min(root.w, root.h) * node.parent.padding * 0.01) * 2)
+                    * (node.ratio / node.parent.total_children_ratio)
                 )
-                node.x = node.parent.x + (math.min(root.w, root.h) * node.parent.attributes.padding * 0.01)
-                node.w = node.parent.w - (math.min(root.w, root.h) * node.parent.attributes.padding * 0.01) * 2
+                node.x = node.parent.x + (math.min(root.w, root.h) * node.parent.padding * 0.01)
+                node.w = node.parent.w - (math.min(root.w, root.h) * node.parent.padding * 0.01) * 2
             end
         end
 
-        if node.content then
+        if node[1] then
             node.total_children_ratio = 0
-            for i, child in ipairs(node.content) do
-                if child.tag then
-                    if dup_count[child.tag] ~= nil then
-                        dup_count[child.tag] = dup_count[child.tag] + 1
-                        child.tag = child.tag .. dup_count[child.tag]
-                    else
-                        dup_count[child.tag] = 0
-                    end
-                    -- Defaults
-                    if child.attributes == nil then
-                        child.attributes = {}
-                    end
-                    if child.attributes.ratio == nil then
-                        child.attributes.ratio = 1
-                    end
-                    if child.attributes.direction == nil then
-                        child.attributes.direction = "horizontal"
-                    end
-                    if not node.attributes.padding then
-                        node.attributes.padding = 0
-                    end
-                    ---
-                    node.total_children_ratio =
-                        (
-                            node.total_children_ratio +
-                            child.attributes.ratio
-                        )
-                    child.parent = node
-                    if node.content[i - 1] then
-                        if node.content[i - 1].tag then
-                            child.prev_sibling = node.content[i - 1]
-                        end
-                    end
-                    if node.content[i + 1] then
-                        if node.content[i + 1].tag then
-                            child.next_sibling = node.content[i + 1]
-                        end
-                    end
-                    table.insert(q, 1, child)
+            for i, child in ipairs(node) do
+                if not child.id then
+                    child.id = "panel"
                 end
+                if dup_count[child.id] ~= nil then
+                    dup_count[child.id] = dup_count[child.id] + 1
+                    child.id = child.id .. "(" .. dup_count[child.id] .. ")"
+                else
+                    dup_count[child.id] = 0
+                end
+                -- Defaults
+                if child.ratio == nil then
+                    child.ratio = 1
+                end
+                if child.direction == nil then
+                    child.direction = "horizontal"
+                end
+                if not node.padding then
+                    node.padding = 0
+                end
+                ---
+                node.total_children_ratio =
+                    (
+                        node.total_children_ratio +
+                        child.ratio
+                    )
+                child.parent = node
+                if node[i - 1] then
+                    child.prev_sibling = node[i - 1]
+                end
+                if node[i + 1] then
+                    child.next_sibling = node[i + 1]
+                end
+                table.insert(q, 1, child)
             end
         end
-        flat_panels[node.tag] = node
+        flat_panels[node.id] = node
     end
+
     return flat_panels
 end
 
 lovepanels.draw_debug = function(panels)
     love.graphics.push("all")
-    for _, p in pairs(panels.flat) do
-        love.graphics.setColor(0, 0, 1)
+    for _, p in pairs(panels) do
+        love.graphics.setColor(1, 0.5, 0.8)
         love.graphics.rectangle(
             "line",
             p.x,
